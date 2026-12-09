@@ -31,7 +31,7 @@ running.
 | --- | --- | --- |
 | Projects | Working | Create a folder, open a folder from Files, ZIP import, rename/forget, multiple projects |
 | Editor | Working | CodeMirror 6, syntax highlighting, line numbers, tabs, find/replace, find-in-files, diff view, undo/redo |
-| AI providers | Working | OpenAI- and Anthropic-compatible endpoints, custom base URL, model ID, headers, temperature, context limit, connection test, model fetch, token/cost display |
+| AI providers | Working | OpenAI- and Anthropic-compatible endpoints, custom base URL, model ID, headers, temperature, context limit, connection test, model fetch, token/cost display, configurable client identity for gateways |
 | AI agent | Working | Read/search/create/edit/delete tools, approval prompts, multi-file changes, per-action permissions, chat history |
 | Git | Working | libgit2 on device for local projects; whitelisted git commands on cloud workspaces |
 | Terminal | Partial by design | Real PTY only in cloud mode; local projects get a sandboxed file interpreter |
@@ -149,6 +149,41 @@ npm run build
 
 Commit the regenerated files under `MobileIDE/Resources/editor/`. The
 `VERSION.txt` file records the CodeMirror package versions.
+
+## Providers that reject unknown clients
+
+Some relay services only accept traffic from a short list of coding clients and
+answer anything else with a "client not supported" notice. Each provider has a
+**Client identity** setting under Settings → AI providers → Edit:
+
+- **MobileIDE** (default) identifies honestly.
+- **OpenCode**, **Codex CLI**, **Claude Code** send the matching CLI User-Agent.
+- **Custom User-Agent** sends exactly the string you type.
+
+Extra headers can override the User-Agent too. Only use an identity the provider
+actually permits; if a gateway is meant for another client, use that client or
+ask the provider for an API key for your own app.
+
+## Data and backups
+
+Everything MobileIDE stores — projects, providers, chats and settings — lives in
+the app container. In-place updates and re-signing keep it, and schema changes
+are additive migrations, so older data keeps loading.
+
+On top of that the app writes a snapshot at launch and whenever it backgrounds:
+
+```text
+Files → On My iPhone → MobileIDE → Backups/MobileIDE-<date>-<commit>.zip
+Files → On My iPhone → MobileIDE → MobileIDE-Backup.zip
+```
+
+The newest five snapshots are kept. Settings → **Data & backups** can create a
+snapshot, restore one in place, or restore a backup picked from Files. If the
+database is ever empty while a snapshot exists, the app offers to restore it at
+launch.
+
+Snapshots survive updates but not uninstalling. Copy `MobileIDE-Backup.zip` to
+iCloud Drive before deleting the app, then restore it from Files afterwards.
 
 ## Security model
 

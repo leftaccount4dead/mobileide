@@ -197,6 +197,8 @@ final class BackupTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: old) }
 
         let legacy = try Database(path: old.path)
+        // Replace the current schema with the shape an older build wrote.
+        try legacy.execute("DROP TABLE projects;")
         try legacy.execute("CREATE TABLE projects (id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, bookmark BLOB, path_hint TEXT, cloud_json TEXT, created_at REAL NOT NULL, opened_at REAL NOT NULL, pinned INTEGER NOT NULL DEFAULT 0, color_index INTEGER NOT NULL DEFAULT 0);")
         try legacy.run("INSERT INTO projects (id, name, kind, created_at, opened_at) VALUES (?, ?, ?, ?, ?);", [
             .text(UUID().uuidString), .text("old-project"), .text("local"), .double(0), .double(0),

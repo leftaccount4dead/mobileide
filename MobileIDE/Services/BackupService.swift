@@ -87,6 +87,9 @@ enum BackupService {
 
         let databaseCopy = staging.appendingPathComponent("mobileide.sqlite")
         try FileManager.default.copyItem(at: AppPaths.database, to: databaseCopy)
+        // Archive a self-contained file: WAL mode would leave the copy pointing
+        // at a `-wal` file that is not inside the zip.
+        Database.makeJournalSafe(at: databaseCopy.path)
 
         if let settings {
             try settings.write(to: staging.appendingPathComponent("settings.json"), options: .atomic)

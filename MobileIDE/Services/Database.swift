@@ -236,15 +236,33 @@ final class Database {
     /// API. Safe while the app is running: readers see a consistent snapshot.
     func restore(from path: String) throws {
         guard let handle else { throw DatabaseError.open("Database is closed") }
+
+        // Work on a private copy with a rollback journal. A database left in WAL
+        // mode references a `-wal` file that a backup archive does not contain,
+        // and SQLite cannot create it when opening read-only.
+        let working = FileManager.default.temporaryDirectory
+            .appendingPathComponent("restore-\(UUID().uuidString).sqlite")
+        defer {
+            for suffix in ["", "-wal", "-shm"] {
+                try? FileManager.default.removeItem(atPath: working.path + suffix)
+            }
+        }
+        do {
+            try FileManager.default.copyItem(atPath: path, toPath: working.path)
+        } catch {
+            throw DatabaseError.open("Could not read the backup database.")
+        }
+        Self.makeJournalSafe(at: working.path)
+
         var source: OpaquePointer?
-        guard sqlite3_open_v2(path, &source, SQLITE_OPEN_READONLY, nil) == SQLITE_OK, let source else {
+        guard sqlite3_open_v2(working.path, &source, SQLITE_OPEN_READONLY, nil) == SQLITE_OK, let source else {
             if let source { sqlite3_close(source) }
             throw DatabaseError.open("Could not open the backup database.")
         }
         defer { sqlite3_close(source) }
 
         guard let backup = sqlite3_backup_init(handle, "main", source, "main") else {
-            throw DatabaseError.step("Could not start the restore.")
+            throw DatabaseError.step(lastErrorMessage())
         }
         let result = sqlite3_backup_step(backup, -1)
         sqlite3_backup_finish(backup)
@@ -253,6 +271,19 @@ final class Database {
         }
         // The snapshot may predate newer columns; migrate it in place.
         try migrate()
+    }
+
+    /// Converts a database file to rollback-journal mode in place so it is
+    /// self-contained and can be opened read-only.
+    static func makeJournalSafe(at path: String) {
+        var connection: OpaquePointer?
+        guard sqlite3_open_v2(path, &connection, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK,
+              let connection else {
+            if let connection { sqlite3_close(connection) }
+            return
+        }
+        sqlite3_exec(connection, "PRAGMA journal_mode=DELETE;", nil, nil, nil)
+        sqlite3_close(connection)
     }
 }
 
