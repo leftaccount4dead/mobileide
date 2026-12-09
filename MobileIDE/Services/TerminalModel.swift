@@ -16,7 +16,7 @@ final class TerminalModel: ObservableObject {
 
     private weak var workspace: WorkspaceModel?
     private var store: ProjectFileStore?
-    private var cloud: CloudStore?
+    var cloud: CloudStore?
     private var remoteProjectID: String?
     private var socket: URLSessionWebSocketTask?
     private var receiveTask: Task<Void, Never>?

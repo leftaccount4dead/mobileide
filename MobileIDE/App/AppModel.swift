@@ -135,6 +135,7 @@ final class AppModel: ObservableObject {
         guard let ref = project.cloud else { return }
         do {
             try await cloud.connect(serverURL: ref.serverURL)
+            guard let client = cloud.client else { throw CloudAPIError.unauthorized }
             let source = try cloud.dataSource(for: ref)
             let workspace = WorkspaceModel(
                 project: project,
@@ -146,7 +147,7 @@ final class AppModel: ObservableObject {
             self.workspace = workspace
             openProjectID = project.id
             agent.attach(workspace: workspace, projectID: project.id, git: git, terminal: terminal)
-            git.attachRemote(client: cloud.client, projectID: ref.projectID)
+            git.attachRemote(client: client, projectID: ref.projectID)
             terminal.attachRemote(cloud: cloud, workspace: workspace, projectID: ref.projectID)
             try? projects.touch(project.id)
             selectedTab = .editor

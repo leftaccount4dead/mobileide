@@ -23,13 +23,21 @@ struct RootView: View {
                         ProjectsView()
                             .transition(.opacity)
                     case .editor:
-                        EditorView()
-                            .transition(.opacity)
+                        if let workspace = app.workspace {
+                            EditorView(workspace: workspace)
+                                .transition(.opacity)
+                        } else {
+                            NoWorkspaceView(tab: .editor)
+                        }
                     case .agent:
-                        AgentView()
-                            .transition(.opacity)
+                        if let workspace = app.workspace {
+                            AgentView(workspace: workspace)
+                                .transition(.opacity)
+                        } else {
+                            NoWorkspaceView(tab: .agent)
+                        }
                     case .terminal:
-                        TerminalView()
+                        TerminalView(terminal: app.terminal, workspace: app.workspace)
                             .transition(.opacity)
                     case .settings:
                         SettingsView()
@@ -380,5 +388,32 @@ struct ImportSheet: View {
             }
             isImporting = false
         }
+    }
+}
+
+
+private struct NoWorkspaceView: View {
+    let tab: AppTab
+    @EnvironmentObject private var app: AppModel
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Image(systemName: tab.symbol)
+                .font(.system(size: 28, weight: .semibold))
+                .foregroundStyle(palette.textTertiary)
+            Text("No project open")
+                .font(.system(size: 17, weight: .semibold, design: .rounded))
+                .foregroundStyle(palette.textPrimary)
+            Text("Open a project to use the editor and agent.")
+                .font(.system(size: 12.5))
+                .foregroundStyle(palette.textSecondary)
+            Button("Choose a project") {
+                app.selectedTab = .projects
+            }
+            .buttonStyle(IDEButtonStyle(kind: .secondary))
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(palette.background)
     }
 }
