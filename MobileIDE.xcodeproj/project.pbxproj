@@ -446,7 +446,7 @@
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
-		E23B02114C9688978A4000FB /* XCRemoteSwiftPackageReference "GitKit" */ = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/Lakr233/libgit2.xcframework.git"; requirement = {kind = exactVersion; minimumVersion = 1.0.0; }; };
+		E23B02114C9688978A4000FB /* XCRemoteSwiftPackageReference "GitKit" */ = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/Lakr233/libgit2.xcframework.git"; requirement = {kind = exactVersion; version = 1.0.0; }; };
 		3C7F79BB51C553C449A6C298 /* XCRemoteSwiftPackageReference "ZIPFoundation" */ = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/weichsel/ZIPFoundation.git"; requirement = {kind = upToNextMajorVersion; minimumVersion = 0.9.19; }; };
 /* End XCRemoteSwiftPackageReference section */
 

@@ -264,7 +264,8 @@ def build() -> str:
             "{isa = XCRemoteSwiftPackageReference; "
             f"repositoryURL = {quote(package['url'])}; "
             "requirement = {"
-            f"kind = {package['kind']}; minimumVersion = {package['version']}; "
+            f"kind = {package['kind']}; "
+            f"{'version' if package['kind'] == 'exactVersion' else 'minimumVersion'} = {package['version']}; "
             "}; };"
         )
         builder.section("XCSwiftPackageProductDependency").append(
