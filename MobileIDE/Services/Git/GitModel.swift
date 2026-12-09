@@ -225,7 +225,7 @@ final class GitModel: ObservableObject {
             return
         }
         defer { git_index_free(index) }
-        let result = git_index_add_all(index, nil, UInt32(GIT_INDEX_ADD_DEFAULT), nil, nil)
+        let result = git_index_add_all(index, nil, 0, nil, nil)
         guard result == 0 else {
             lastError = gitMessage(fallback: "Could not stage changes.")
             return
@@ -428,7 +428,7 @@ final class GitModel: ObservableObject {
         guard git_revwalk_new(&walker, repository) == 0, let walker else { return [] }
         defer { git_revwalk_free(walker) }
         guard git_revwalk_push_head(walker) == 0 else { return [] }
-        git_revwalk_sorting(walker, UInt32(GIT_SORT_TOPOLOGICAL.rawValue | GIT_SORT_TIME.rawValue))
+        git_revwalk_sorting(walker, UInt32(1 | 2))
         var result: [CommitSummary] = []
         var oid = git_oid()
         while result.count < limit, git_revwalk_next(&oid, walker) == 0 {

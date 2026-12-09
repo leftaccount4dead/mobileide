@@ -1,0 +1,57 @@
+name: Server CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "server/**"
+  pull_request:
+    paths:
+      - "server/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    name: Typecheck and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Smoke test HTTP API
+        env:
+          MOBILEIDE_TOKEN: ci-token-0123456789abcdef
+          MOBILEIDE_DATA_DIR: /tmp/mobileide-ci
+          PORT: 8099
+        run: |
+          node dist/index.js > /tmp/server.log 2>&1 &
+          server_pid=$!
+          for _ in $(seq 1 20); do
+            if curl -sf -H "Authorization: Bearer $MOBILEIDE_TOKEN" http://127.0.0.1:8099/api/health > /tmp/health.json; then break; fi
+            sleep 0.5
+          done
+          cat /tmp/health.json
+          grep -q '"version"' /tmp/health.json
+          project=$(curl -sf -H "Authorization: Bearer $MOBILEIDE_TOKEN" \
+            -H "Content-Type: application/json" -d '{"name":"CI"}' \
+            http://127.0.0.1:8099/api/projects)
+          echo "$project"
+          id=$(node -e "const p=JSON.parse(process.argv[1]); console.log(p.project.id)" "$project")
+          curl -sf -H "Authorization: Bearer $MOBILEIDE_TOKEN" -X PUT \
+            --data-binary 'hello' \
+            "http://127.0.0.1:8099/api/projects/$id/file?path=README.md"
+          test "$(curl -sf -H "Authorization: Bearer $MOBILEIDE_TOKEN" \
+            "http://127.0.0.1:8099/api/projects/$id/file?path=README.md")" = "hello"
+          kill $server_pid
