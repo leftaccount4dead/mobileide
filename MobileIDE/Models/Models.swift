@@ -270,7 +270,9 @@ struct AIProvider: Identifiable, Codable, Equatable {
         extraHeadersJSON: String = "{}",
         inputCostPerMillion: Double = 0,
         outputCostPerMillion: Double = 0,
-        createdAt: Date = Date()
+        createdAt: Date = Date(),
+        lastCheckedAt: Date? = nil,
+        lastStatus: String? = nil
     ) {
         self.id = id
         self.name = name
@@ -284,6 +286,8 @@ struct AIProvider: Identifiable, Codable, Equatable {
         self.inputCostPerMillion = inputCostPerMillion
         self.outputCostPerMillion = outputCostPerMillion
         self.createdAt = createdAt
+        self.lastCheckedAt = lastCheckedAt
+        self.lastStatus = lastStatus
     }
 
     /// Validates the header JSON and returns parsed pairs.

@@ -84,7 +84,7 @@ final class ProjectFileStore {
             throw FileServiceError.accessDenied
         }
         if stale {
-            Log.files.warning("Bookmark was stale for project \(project.id.uuidString, privacy: .public)")
+            Log.files.warning("Bookmark was stale for project \(self.project.id.uuidString, privacy: .public)")
         }
         isAccessing = url.startAccessingSecurityScopedResource()
         guard FileManager.default.fileExists(atPath: url.path) else {
@@ -212,13 +212,13 @@ final class ProjectFileStore {
             options: []
         )
         return entries.compactMap { entry -> FileNode? in
-            guard let relative = try? relativePath(of: entry) else { return nil }
+            guard let childPath = try? self.relativePath(of: entry) else { return nil }
             let values = try? entry.resourceValues(forKeys: [.isDirectoryKey, .contentModificationDateKey, .fileSizeKey])
             let isDirectory = values?.isDirectory ?? false
             return FileNode(
-                id: relative,
+                id: childPath,
                 name: entry.lastPathComponent,
-                path: relative,
+                path: childPath,
                 isDirectory: isDirectory,
                 size: values?.fileSize ?? 0,
                 modifiedAt: values?.contentModificationDate
