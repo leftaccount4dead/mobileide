@@ -63,19 +63,6 @@ struct RootView: View {
                 .environment(\.palette, palette)
                 .preferredColorScheme(settings.preferredScheme)
         }
-        .sheet(isPresented: $app.showingFolderPicker) {
-            FolderPicker { url in
-                app.showingFolderPicker = false
-                do {
-                    let project = try projects.importLocalFolder(url)
-                    app.open(project)
-                    toasts.show("Opened \(project.name)", symbol: "folder.fill")
-                } catch {
-                    toasts.show(Log.describe(error), symbol: "exclamationmark.triangle.fill")
-                }
-            }
-            .ignoresSafeArea()
-        }
         .sheet(isPresented: $app.showingImporter) {
             ImportSheet()
                 .environmentObject(app)
@@ -176,8 +163,7 @@ struct NewProjectSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var name = ""
-    @State private var parentURL: URL?
-    @State private var showingPicker = false
+    @State private var parentURL: URL? = AppPaths.projectsRoot
     @State private var isCreating = false
     @State private var error: String?
 
@@ -203,10 +189,12 @@ struct NewProjectSheet: View {
                                 title: "Location",
                                 hint: parentURL == nil
                                     ? "Choose a folder in Files (iCloud Drive, On My iPhone, or a provider)."
-                                    : "Folder: \(parentURL?.lastPathComponent ?? "")"
+                                    : locationDescription
                             ) {
                                 Button {
-                                    showingPicker = true
+                                    app.presentFolderPicker { url in
+                                        parentURL = url
+                                    }
                                 } label: {
                                     HStack {
                                         Image(systemName: "folder.badge.plus")
@@ -272,14 +260,15 @@ struct NewProjectSheet: View {
                         .foregroundStyle(palette.textSecondary)
                 }
             }
-            .sheet(isPresented: $showingPicker) {
-                FolderPicker { url in
-                    parentURL = url
-                    showingPicker = false
-                }
-                .ignoresSafeArea()
-            }
         }
+    }
+
+    private var locationDescription: String {
+        guard let parentURL else { return "" }
+        if parentURL.standardizedFileURL.path == AppPaths.projectsRoot.standardizedFileURL.path {
+            return "On My iPhone → MobileIDE → Projects (visible in Files)"
+        }
+        return "Folder: \(parentURL.lastPathComponent)"
     }
 
     private func create() {
@@ -315,7 +304,6 @@ struct ImportSheet: View {
     @Environment(\.palette) private var palette
     @Environment(\.dismiss) private var dismiss
 
-    @State private var showingPicker = false
     @State private var isImporting = false
     @State private var error: String?
 
@@ -344,7 +332,10 @@ struct ImportSheet: View {
                         .foregroundStyle(palette.danger)
                 }
                 Button {
-                    showingPicker = true
+                    DocumentPicker.pickArchive { url in
+                        guard let url else { return }
+                        importArchive(url)
+                    }
                 } label: {
                     HStack {
                         if isImporting { ProgressView().tint(palette.isDark ? .black : .white) }
@@ -363,14 +354,6 @@ struct ImportSheet: View {
                     Button("Close") { dismiss() }
                         .foregroundStyle(palette.textSecondary)
                 }
-            }
-            .sheet(isPresented: $showingPicker) {
-                FilePicker(contentTypes: [.zip]) { urls in
-                    showingPicker = false
-                    guard let url = urls.first else { return }
-                    importArchive(url)
-                }
-                .ignoresSafeArea()
             }
         }
     }

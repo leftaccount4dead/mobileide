@@ -42,6 +42,24 @@ compilers, or arbitrary binaries from a project folder. MobileIDE says so
 explicitly instead of failing silently. Use a cloud workspace for real builds,
 servers, and package managers.
 
+## Where your files live
+
+On first launch MobileIDE creates a real folder in its Documents directory:
+
+```text
+Files → On My iPhone → MobileIDE → Projects
+```
+
+That folder is registered as the **On My iPhone** project, and **New project**
+creates new folders inside it by default. You can also add folders there from
+the Files app and open them with **Open folder**. Everything is edited in place;
+no copies are made and nothing is uploaded.
+
+The location depends on `UIFileSharingEnabled` and
+`LSSupportsOpeningDocumentsInPlace` in `Info.plist`, both of which are enabled.
+Inside the app, the same folder is listed as a project so you can reach it
+without the picker.
+
 ## Install on an iPhone
 
 You need an IPA and a way to sign it with a certificate your iPhone trusts.

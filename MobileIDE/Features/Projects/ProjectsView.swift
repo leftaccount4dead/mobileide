@@ -131,19 +131,50 @@ struct ProjectsView: View {
     // MARK: - Actions
 
     private var quickActions: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-            actionCard(symbol: "folder.badge.plus", title: "Open folder", subtitle: "From Files", accent: palette.accent) {
-                app.showingFolderPicker = true
+        VStack(spacing: 10) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                actionCard(symbol: "folder.badge.plus", title: "Open folder", subtitle: "From Files", accent: palette.accent) {
+                    app.presentFolderPicker()
+                }
+                actionCard(symbol: "plus.square.fill", title: "New project", subtitle: "On My iPhone", accent: palette.mint) {
+                    app.showingNewProject = true
+                }
+                actionCard(symbol: "doc.zipper", title: "Import ZIP", subtitle: "Extract a repo", accent: palette.warning) {
+                    app.showingImporter = true
+                }
+                actionCard(symbol: "cloud.fill", title: "Cloud workspace", subtitle: "Your own server", accent: Color(hex: 0xB388FF)) {
+                    showingCloud = true
+                }
             }
-            actionCard(symbol: "plus.square.fill", title: "New project", subtitle: "Start fresh", accent: palette.mint) {
-                app.showingNewProject = true
+            Button {
+                Haptics.tap()
+                app.openOnMyiPhoneFolder()
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "iphone.gen3")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(palette.accent)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("On My iPhone")
+                            .font(.system(size: 13, weight: .semibold, design: .rounded))
+                            .foregroundStyle(palette.textPrimary)
+                        Text("Files → On My iPhone → MobileIDE → Projects")
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(palette.textTertiary)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 4)
+                    Image(systemName: "arrow.up.forward.app.fill")
+                        .font(.system(size: 13))
+                        .foregroundStyle(palette.textTertiary)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .background(palette.surface)
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(palette.border))
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
-            actionCard(symbol: "doc.zipper", title: "Import ZIP", subtitle: "Extract a repo", accent: palette.warning) {
-                app.showingImporter = true
-            }
-            actionCard(symbol: "cloud.fill", title: "Cloud workspace", subtitle: "Your own server", accent: Color(hex: 0xB388FF)) {
-                showingCloud = true
-            }
+            .buttonStyle(.plain)
         }
     }
 
@@ -314,7 +345,7 @@ struct ProjectsView: View {
                         .font(.system(size: 13))
                         .foregroundStyle(palette.textSecondary)
                         .multilineTextAlignment(.center)
-                    Button("Open a folder") { app.showingFolderPicker = true }
+                    Button("Open a folder") { app.presentFolderPicker() }
                         .buttonStyle(IDEButtonStyle(kind: .primary))
                 }
                 .frame(maxWidth: .infinity)

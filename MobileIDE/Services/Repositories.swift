@@ -6,6 +6,19 @@ enum AppPaths {
         return url.appendingPathComponent("MobileIDE", isDirectory: true)
     }
 
+    /// The app's Documents folder. With `UIFileSharingEnabled` and
+    /// `LSSupportsOpeningDocumentsInPlace`, iOS shows this as
+    /// **On My iPhone → MobileIDE** in the Files app.
+    static var documents: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+    }
+
+    /// Default home for user projects, visible in Files so desktop-style
+    /// workflows (create a folder, drop files in, open it here) work.
+    static var projectsRoot: URL {
+        documents.appendingPathComponent("Projects", isDirectory: true)
+    }
+
     static var database: URL {
         applicationSupport.appendingPathComponent("mobileide.sqlite")
     }
@@ -21,9 +34,30 @@ enum AppPaths {
     }
 
     static func prepare() throws {
-        for directory in [applicationSupport, workspace, cache] {
+        for directory in [applicationSupport, workspace, cache, projectsRoot] {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         }
+        seedProjectsFolderIfNeeded()
+    }
+
+    /// Adds a short note the first time the Projects folder is created so the
+    /// folder is never empty in Files, and explains where it lives.
+    private static func seedProjectsFolderIfNeeded() {
+        let entries = (try? FileManager.default.contentsOfDirectory(atPath: projectsRoot.path)) ?? []
+        guard entries.isEmpty else { return }
+        let note = projectsRoot.appendingPathComponent("Welcome.md")
+        let text = """
+        # MobileIDE Projects
+
+        This folder lives in **Files → On My iPhone → MobileIDE → Projects**.
+
+        - Create folders here in the Files app, then open them in MobileIDE.
+        - “New project” creates its folder here by default.
+        - Files are edited in place. MobileIDE never copies or uploads them.
+
+        You can delete this note whenever you like.
+        """
+        try? text.write(to: note, atomically: true, encoding: .utf8)
     }
 }
 

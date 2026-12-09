@@ -47,7 +47,6 @@ final class AppModel: ObservableObject {
     @Published var selectedTab: AppTab = .projects
     @Published var startupError: String?
     @Published var showingNewProject = false
-    @Published var showingFolderPicker = false
     @Published var showingImporter = false
 
     private let database: Database
@@ -89,6 +88,43 @@ final class AppModel: ObservableObject {
         self.startupError = bootError
         self.agent.cloud = cloud
         self.terminal.cloud = cloud
+        self.projects.seedOnMyiPhoneProjectIfNeeded()
+    }
+
+    // MARK: - Picking folders
+
+    /// Opens the system folder picker. Presenting it from UIKit instead of a
+    /// SwiftUI sheet keeps it working inside the New Project sheet.
+    func presentFolderPicker(completion: ((URL) -> Void)? = nil) {
+        DocumentPicker.pickFolder { [weak self] url in
+            guard let self, let url else { return }
+            if let completion {
+                completion(url)
+            } else {
+                self.addLocalFolder(url)
+            }
+        }
+    }
+
+    func addLocalFolder(_ url: URL) {
+        do {
+            let project = try projects.importLocalFolder(url)
+            open(project)
+            toasts.show("Opened \(project.name)", symbol: "folder.fill")
+        } catch {
+            toasts.show(Log.describe(error), symbol: "exclamationmark.triangle.fill")
+        }
+    }
+
+    /// Opens the app's own visible Projects folder (On My iPhone in Files).
+    func openOnMyiPhoneFolder() {
+        do {
+            let project = try projects.ensureOnMyiPhoneProject()
+            open(project)
+            toasts.show("Opened \(project.name)", symbol: "folder.fill")
+        } catch {
+            toasts.show(Log.describe(error), symbol: "exclamationmark.triangle.fill")
+        }
     }
 
     // MARK: - Project lifecycle

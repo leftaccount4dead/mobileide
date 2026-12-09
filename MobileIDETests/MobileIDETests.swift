@@ -100,3 +100,27 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(settings, decoded)
     }
 }
+
+@MainActor
+final class ProjectNamingTests: XCTestCase {
+    func testAcceptsOrdinaryNames() throws {
+        XCTAssertEqual(try ProjectStore.sanitizedProjectName("  my-app "), "my-app")
+        XCTAssertEqual(try ProjectStore.sanitizedProjectName("notes.md"), "notes.md")
+    }
+
+    func testRejectsUnsafeNames() {
+        for bad in ["", "   ", ".", "..", "a/b", "a:b"] {
+            XCTAssertThrowsError(try ProjectStore.sanitizedProjectName(bad), "should reject \(bad)")
+        }
+    }
+
+    func testProjectsRootLivesInDocuments() {
+        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        XCTAssertEqual(
+            AppPaths.projectsRoot.standardizedFileURL.path,
+            documents.appendingPathComponent("Projects", isDirectory: true).standardizedFileURL.path
+        )
+        // Files app visibility relies on this being the Documents directory.
+        XCTAssertTrue(AppPaths.projectsRoot.path.hasPrefix(documents.path))
+    }
+}
