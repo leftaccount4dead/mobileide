@@ -138,7 +138,10 @@ final class AppModel: ObservableObject {
         do {
             try store.open()
         } catch {
-            toasts.show(Log.describe(error), symbol: "lock.slash.fill")
+            toasts.show(
+                "Can’t reach “\(project.name)”. Tap Open folder and pick it again to restore access.",
+                symbol: "lock.slash.fill"
+            )
             return
         }
         let source = LocalDataSource(store: store)
