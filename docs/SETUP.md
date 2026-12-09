@@ -21,10 +21,12 @@ The workflow:
 - runs `xcodebuild test` on an iPhone 16 simulator;
 - builds for `iphoneos` with `CODE_SIGNING_ALLOWED=NO`;
 - creates `MobileIDE-unsigned.ipa` with a `Payload/MobileIDE.app` layout;
-- uploads the IPA, logs, test results, and `build-info.txt`.
+- uploads the IPA, logs, test results, and `build-info.txt`;
+- publishes a `build-<run-number>` GitHub Release with the IPA and build info.
 
-Download the IPA from the run's **Artifacts** section. See
-[SCARLET.md](SCARLET.md) for installing it with your own signing certificate.
+Download the IPA from **[Releases](https://github.com/leftaccount4dead/mobileide/releases/latest)**.
+Use the run's **Artifacts** section when you also need logs and test results.
+See [SCARLET.md](SCARLET.md) for installing it with your own signing certificate.
 
 ## Project generation
 

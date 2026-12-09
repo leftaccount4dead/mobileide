@@ -71,6 +71,7 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             MOBILEIDE_COMMIT="$GITHUB_SHA" \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
             | tee build.log
 
       - name: Package unsigned IPA

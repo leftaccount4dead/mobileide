@@ -10,14 +10,18 @@ between Scarlet versions.
 
 ## 1. Download the IPA
 
-1. Open the repository on GitHub.
-2. Go to **Actions → iOS Build** and open the newest successful run on `main`.
-3. Scroll to **Artifacts** and download `MobileIDE-ipa-<commit-sha>`.
-4. Unzip the downloaded archive. You get `MobileIDE-unsigned.ipa`.
+1. Open the repository on GitHub and go to
+   **[Releases](https://github.com/leftaccount4dead/mobileide/releases/latest)**.
+2. Download `MobileIDE-unsigned.ipa` from the newest build.
+3. Keep the matching `build-info.txt` (commit, build date, Xcode version, IPA
+   contents); it helps if you report a bug.
 
-The matching `MobileIDE-build-info-<commit-sha>` artifact contains the commit,
-build date, Xcode version, and IPA contents. Keep it with the IPA if you report
-a bug.
+If you want the test results or full build logs, open **Actions → iOS Build →
+latest successful run** and download the `MobileIDE-ipa-<commit-sha>` artifact
+instead. Unzip it to get the same `MobileIDE-unsigned.ipa`.
+
+The app shows its build commit in **Settings → About**. Compare it with
+`build-info.txt` to confirm which commit you installed.
 
 ## 2. Prepare signing material
 

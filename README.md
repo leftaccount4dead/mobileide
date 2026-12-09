@@ -1,5 +1,9 @@
 # MobileIDE
 
+[![iOS Build](https://github.com/leftaccount4dead/mobileide/actions/workflows/ios-build.yml/badge.svg)](https://github.com/leftaccount4dead/mobileide/actions/workflows/ios-build.yml)
+[![Server CI](https://github.com/leftaccount4dead/mobileide/actions/workflows/server.yml/badge.svg)](https://github.com/leftaccount4dead/mobileide/actions/workflows/server.yml)
+[![Latest IPA](https://img.shields.io/badge/latest%20IPA-download-blue)](https://github.com/leftaccount4dead/mobileide/releases/latest)
+
 A native iPhone IDE that feels like a desktop editor: file tree, CodeMirror 6
 editor, multi-file tabs, find and replace, agentic AI with your own provider,
 Git, and a companion-server mode for a real shell.
@@ -8,6 +12,18 @@ MobileIDE is built and shipped as an **unsigned IPA** by GitHub Actions. There i
 no App Store listing, no paid Apple Developer account requirement, and no
 signing material in this repository. You sign the IPA yourself before installing
 it on a device.
+
+## Download a build
+
+Every successful `main` build is published as a GitHub Release:
+
+**[github.com/leftaccount4dead/mobileide/releases/latest](https://github.com/leftaccount4dead/mobileide/releases/latest)**
+
+The release contains `MobileIDE-unsigned.ipa` and `build-info.txt` (commit SHA,
+Xcode version, build date, IPA contents). The same files, plus full logs and
+test results, are attached to the workflow run as artifacts. The installed app's
+commit is shown in **Settings → About**, so you can always tell which build is
+running.
 
 ## What works
 
@@ -30,8 +46,10 @@ servers, and package managers.
 
 You need an IPA and a way to sign it with a certificate your iPhone trusts.
 
-1. Open **Actions → iOS Build → latest successful run**.
-2. Download the `MobileIDE-ipa-<commit>` artifact and unzip it.
+1. Open **[Releases](https://github.com/leftaccount4dead/mobileide/releases/latest)**
+   and download `MobileIDE-unsigned.ipa` from the newest build, or grab the
+   `MobileIDE-ipa-<commit>` artifact from the latest successful **iOS Build** run.
+2. If you used an artifact, unzip it to get `MobileIDE-unsigned.ipa`.
 3. Import `MobileIDE-unsigned.ipa` into your installer (for example Scarlet).
 4. Because the IPA is unsigned, you must provide your own signing certificate
    and provisioning profile in the installer, or re-sign the IPA with your own
