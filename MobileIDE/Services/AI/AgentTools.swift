@@ -356,6 +356,7 @@ enum AgentPath {
             throw AIError.unsupported("Use paths relative to the project root, without a leading slash.")
         }
         let components = trimmed.split(separator: "/", omittingEmptySubsequences: true).map(String.init)
+        var cleaned: [String] = []
         for component in components {
             if component == ".." {
                 throw AIError.unsupported("Path traversal is not allowed: \(path)")
@@ -366,8 +367,9 @@ enum AgentPath {
             if component == ".git" {
                 throw AIError.unsupported("The .git directory is off-limits to the agent.")
             }
+            cleaned.append(component)
         }
-        return components.joined(separator: "/")
+        return cleaned.joined(separator: "/")
     }
 
     static func isBinaryPath(_ path: String) -> Bool {
