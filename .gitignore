@@ -38,6 +38,8 @@ AuthKey_*.p8
 node_modules/
 npm-debug.log*
 web/editor/dist/
+server/dist/
+server/data/
 
 # Python
 __pycache__/

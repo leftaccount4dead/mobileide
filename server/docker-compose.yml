@@ -1,0 +1,16 @@
+services:
+  mobileide:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      MOBILEIDE_TOKEN: ${MOBILEIDE_TOKEN:?Set MOBILEIDE_TOKEN in .env}
+      MOBILEIDE_DATA_DIR: /data
+      MOBILEIDE_EXEC_ALLOW: ${MOBILEIDE_EXEC_ALLOW:-ls,cat,pwd,git,node,npm,python3}
+      MOBILEIDE_MAX_FILE_MB: ${MOBILEIDE_MAX_FILE_MB:-4}
+    volumes:
+      - mobileide-data:/data
+
+volumes:
+  mobileide-data:

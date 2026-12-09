@@ -27,6 +27,8 @@
 		E30B87625D175CEABD3EAE50 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AB8BED290D81970F612317E; };
 		1B072D399CEC7F311E00EE03 /* TerminalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C35BCF4BA551F03991870A6; };
 		7BBA5F33C3DD33F5B3E683FA /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94C49275F7D36809D877CBCE; };
+		953BC4ACFF88944940DB98DB /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 47001F033815167A08C2DF0F; };
+		8FF5E3A29CCB2E373439AEF1 /* editor in Resources */ = {isa = PBXBuildFile; fileRef = D42F3D93899B2C6EE4F3FA38; };
 		1A61B567A4C517B3B7053CE8 /* AgentModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F36DABCC380FBA7CE2D70F4; };
 		8659919835B0BBEA4256808A /* AgentTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = 076F80688B00050DC248395A; };
 		FB2C9630B4A6D2AC019FDB98 /* AIProviderClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 307BA4B6BBC67B7F7212BC89; };
@@ -275,13 +277,57 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		F6AD09023A80268DFA48D911 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		F6AD09023A80268DFA48D911 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (
+				953BC4ACFF88944940DB98DB /* Assets.xcassets */,
+				8FF5E3A29CCB2E373439AEF1 /* editor */,
+			); runOnlyForDeploymentPostprocessing = 0; };
 		CA1DF0499DC4BC41AB89C086 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		C4BB4888821B00A15964B0CF = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-		107341D58293DA837753B0FF = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		C4BB4888821B00A15964B0CF = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
+				36F0389393819C127235A847 /* AppModel.swift */,
+				D263FEB1CF93270C4CFA7A7F /* MobileIDEApp.swift */,
+				ECC67B3F376DC5C8680551A0 /* RootView.swift */,
+				6ED55F7001D1D1B6C425EDF7 /* Components.swift */,
+				0194F8E72E6F6E2B74489302 /* Theme.swift */,
+				C1147D80A64BAFDFC764C32F /* AgentView.swift */,
+				6395893DD91F337F9146D953 /* DiffView.swift */,
+				E472AF23039E43DE1C131D14 /* EditorBridge.swift */,
+				32B8839AD2BB78C5DF348848 /* EditorView.swift */,
+				E3C559A2E4AEE6D374DF0844 /* FileTreeView.swift */,
+				0E74926901263C55C54E08E6 /* FindInFilesView.swift */,
+				157E3D9C9F46EF306A6CD586 /* GitPanel.swift */,
+				885E1BF0CD4919FCC716F02B /* ProjectsView.swift */,
+				FC9284CB7838B7D53B59A6CA /* CloudWorkspaceSheet.swift */,
+				CF24F6E2399F1FB817FD2D1C /* ProvidersView.swift */,
+				E30B87625D175CEABD3EAE50 /* SettingsView.swift */,
+				1B072D399CEC7F311E00EE03 /* TerminalView.swift */,
+				7BBA5F33C3DD33F5B3E683FA /* Models.swift */,
+				1A61B567A4C517B3B7053CE8 /* AgentModel.swift */,
+				8659919835B0BBEA4256808A /* AgentTools.swift */,
+				FB2C9630B4A6D2AC019FDB98 /* AIProviderClient.swift */,
+				D159CD9E2F91D297566337C4 /* CloudClient.swift */,
+				4F10C700FB448CAECCE1ACA0 /* CloudStore.swift */,
+				85281EB936F63675775B34FF /* GitModel.swift */,
+				AFE7A30030510EBCCF3FE60E /* Database.swift */,
+				0FEAEBFAF45A41F1B2FC48D7 /* DiffEngine.swift */,
+				7FF7AF4360017C2606246C5E /* Keychain.swift */,
+				D364E71A43BF1D7076284363 /* ProjectDataSource.swift */,
+				F571D47A91FB6F6A9C29D650 /* ProjectFileStore.swift */,
+				34A8BBC794EFD4AAF7052DE5 /* ProjectStore.swift */,
+				3638DB17B865954420A039AA /* ProviderStore.swift */,
+				2A8B8CB8A65883E236CA26F5 /* Repositories.swift */,
+				0A00F864C822CDEDFCE9DCFE /* SettingsStore.swift */,
+				CB1BBBB617D6D00E6451A3D8 /* TerminalModel.swift */,
+				7EAEACE22A76E1FBCB6F3291 /* Utilities.swift */,
+				3ED2BEAD16C53581EACD63E9 /* WorkspaceModel.swift */,
+				9BA4B3CD6E3859DB93D172EC /* ZipService.swift */,
+				11DAA1C32F0C166C7464FD23 /* DocumentPickers.swift */,
+			); runOnlyForDeploymentPostprocessing = 0; };
+		107341D58293DA837753B0FF = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
+				55127F57BD42EEE6FD69F95C /* MobileIDETests.swift */,
+			); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */

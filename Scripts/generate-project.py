@@ -152,9 +152,13 @@ class ProjectBuilder:
                 continue
             if os.path.isdir(full_path):
                 if rel_path in FOLDER_REFERENCES:
-                    children.append(self.file_ref(rel_path, "folder"))
+                    resource_id = self.file_ref(rel_path, "folder")
+                    self.add_resource_build(rel_path, resource_id, resources_phase, entry)
+                    children.append(resource_id)
                 elif rel_path == f"{APP_DIR}/Resources/Assets.xcassets":
-                    children.append(self.file_ref(rel_path, "folder.assetcatalog"))
+                    resource_id = self.file_ref(rel_path, "folder.assetcatalog")
+                    self.add_resource_build(rel_path, resource_id, resources_phase, entry)
+                    children.append(resource_id)
                 else:
                     children.append(self.build_group(rel_path, sources_phase, resources_phase))
                 continue
@@ -168,13 +172,11 @@ class ProjectBuilder:
             file_type = FILE_TYPES.get(extension, "text")
             file_id = self.file_ref(rel_path, file_type)
             if extension == ".swift" and sources_phase:
-                phase_id = self.section(sources_phase)
                 build_id = self.build_file(rel_path, file_id, "Sources")
-                self.build_file_phase(phase_id, sources_phase, build_id, entry)
+                self.section(f"__files__{sources_phase}").append(f"\t\t\t\t{build_id} /* {entry} */,")
             elif resources_phase and extension not in NON_SOURCE_EXTENSIONS:
-                phase_id = self.section(resources_phase)
                 build_id = self.build_file(rel_path, file_id, "Resources")
-                self.build_file_phase(phase_id, resources_phase, build_id, entry)
+                self.section(f"__files__{resources_phase}").append(f"\t\t\t\t{build_id} /* {entry} */,")
             children.append(file_id)
 
         group_name = os.path.basename(rel_dir) if rel_dir else "MobileIDE"
@@ -188,6 +190,16 @@ class ProjectBuilder:
 
     def build_file_phase(self, phase: str, phase_name: str, build_id: str, name: str) -> None:
         self.section(f"__files__{phase_name}").append(f"\t\t\t\t{build_id} /* {name} */,")
+
+    def add_resource_build(self, rel_path: str, file_ref: str, resources_phase: str | None, name: str) -> None:
+        """Adds a folder/asset reference to the app's Copy Bundle Resources phase."""
+        if not resources_phase:
+            return
+        build_id = self.build_file(rel_path, file_ref, "Resources")
+        entries = self.section(f"__files__{resources_phase}")
+        line = f"\t\t\t\t{build_id} /* {name} */,"
+        if line not in entries:
+            entries.append(line)
 
     # -- rendering -----------------------------------------------------
     def render(self) -> str:
@@ -314,8 +326,8 @@ def build() -> str:
     )
 
     # Build phases.
-    def phase_entries(name: str, extra: list[str] | None = None) -> str:
-        entries = builder.sections.get(f"__files__{name}", []) + (extra or [])
+    def phase_entries(identifier: str, extra: list[str] | None = None) -> str:
+        entries = builder.sections.get(f"__files__{identifier}", []) + (extra or [])
         if not entries:
             return ""
         return "\n" + "\n".join(entries) + "\n\t\t\t"
@@ -334,7 +346,7 @@ def build() -> str:
             "Resources": "PBXResourcesBuildPhase",
         }[name]
         builder.section(isa).append(
-            f"\t\t{identifier} = {{isa = {isa}; buildActionMask = 2147483647; files = ({phase_entries(name, extra)}); "
+            f"\t\t{identifier} = {{isa = {isa}; buildActionMask = 2147483647; files = ({phase_entries(identifier, extra)}); "
             "runOnlyForDeploymentPostprocessing = 0; };"
         )
 
