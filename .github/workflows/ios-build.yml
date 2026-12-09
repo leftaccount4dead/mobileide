@@ -1,0 +1,143 @@
+name: iOS Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      configuration:
+        description: Build configuration
+        type: choice
+        options: [Release, Debug]
+        default: Release
+
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          xcodebuild -version
+          xcrun simctl list devices available | head -40
+
+      - name: Verify generated project is current
+        run: python3 Scripts/generate-project.py --check
+
+      - name: Resolve Swift packages
+        run: |
+          xcodebuild -resolvePackageDependencies \
+            -project MobileIDE.xcodeproj \
+            -scheme MobileIDE
+
+      - name: Run unit tests
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project MobileIDE.xcodeproj \
+            -scheme MobileIDE \
+            -destination 'platform=iOS Simulator,name=iPhone 16' \
+            -resultBundlePath TestResults.xcresult \
+            -derivedDataPath DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            MOBILEIDE_COMMIT="$GITHUB_SHA" \
+            | tee test.log
+
+      - name: Build unsigned app
+        env:
+          CONFIGURATION: ${{ github.event.inputs.configuration || 'Release' }}
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project MobileIDE.xcodeproj \
+            -scheme MobileIDE \
+            -configuration "$CONFIGURATION" \
+            -sdk iphoneos \
+            -derivedDataPath DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            MOBILEIDE_COMMIT="$GITHUB_SHA" \
+            | tee build.log
+
+      - name: Package unsigned IPA
+        env:
+          CONFIGURATION: ${{ github.event.inputs.configuration || 'Release' }}
+        run: |
+          APP_PATH="DerivedData/Build/Products/${CONFIGURATION}-iphoneos/MobileIDE.app"
+          test -d "$APP_PATH"
+          rm -rf Payload
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/MobileIDE.app
+          zip -qry MobileIDE-unsigned.ipa Payload
+          ls -lh MobileIDE-unsigned.ipa
+          test -f MobileIDE-unsigned.ipa
+
+      - name: Write build info
+        env:
+          CONFIGURATION: ${{ github.event.inputs.configuration || 'Release' }}
+        run: |
+          {
+            echo "MobileIDE build"
+            echo "Commit: $GITHUB_SHA"
+            echo "Ref: $GITHUB_REF"
+            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "Configuration: $CONFIGURATION"
+            echo "Date (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "Xcode: $(xcodebuild -version | tr '\n' ' ')"
+            echo "IPA: unsigned; sign with your own certificate before installing."
+            echo
+            echo "IPA contents:"
+            unzip -l MobileIDE-unsigned.ipa
+          } > build-info.txt
+          cat build-info.txt
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: MobileIDE-ipa-${{ github.sha }}
+          path: MobileIDE-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload build info
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MobileIDE-build-info-${{ github.sha }}
+          path: build-info.txt
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MobileIDE-logs-${{ github.sha }}
+          path: |
+            build.log
+            test.log
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MobileIDE-test-results-${{ github.sha }}
+          path: TestResults.xcresult
+          if-no-files-found: warn
+          retention-days: 30

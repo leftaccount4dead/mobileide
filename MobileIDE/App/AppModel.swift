@@ -1,0 +1,223 @@
+import SwiftUI
+import Combine
+
+enum AppTab: String, CaseIterable, Identifiable {
+    case projects
+    case editor
+    case agent
+    case terminal
+    case settings
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .projects: return "Projects"
+        case .editor: return "Editor"
+        case .agent: return "Agent"
+        case .terminal: return "Terminal"
+        case .settings: return "Settings"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .projects: return "square.stack.3d.up.fill"
+        case .editor: return "curlybraces"
+        case .agent: return "sparkles"
+        case .terminal: return "terminal.fill"
+        case .settings: return "slider.horizontal.3"
+        }
+    }
+}
+
+@MainActor
+final class AppModel: ObservableObject {
+    let settings: SettingsStore
+    let toasts: ToastCenter
+    let projects: ProjectStore
+    let providers: ProviderStore
+    let agent: AgentModel
+    let cloud: CloudStore
+    let terminal: TerminalModel
+    let git: GitModel
+
+    @Published var workspace: WorkspaceModel?
+    @Published var openProjectID: UUID?
+    @Published var selectedTab: AppTab = .projects
+    @Published var startupError: String?
+    @Published var showingNewProject = false
+    @Published var showingFolderPicker = false
+    @Published var showingImporter = false
+
+    private let database: Database
+    private let projectRepository: ProjectRepository
+    private let chatRepository: ChatRepository
+
+    init() {
+        let toasts = ToastCenter()
+        let settings = SettingsStore()
+        self.toasts = toasts
+        self.settings = settings
+
+        var database: Database
+        var bootError: String?
+        do {
+            try AppPaths.prepare()
+            database = try Database(path: AppPaths.database.path)
+        } catch {
+            bootError = Log.describe(error)
+            database = Database.inMemory()
+        }
+
+        self.database = database
+        let projectRepository = ProjectRepository(db: database)
+        let providerRepository = ProviderRepository(db: database)
+        let chatRepository = ChatRepository(db: database)
+        self.projectRepository = projectRepository
+        self.chatRepository = chatRepository
+
+        let providers = ProviderStore(repository: providerRepository)
+        self.providers = providers
+        self.projects = ProjectStore(repository: projectRepository, toasts: toasts)
+
+        let cloud = CloudStore(settings: settings)
+        self.cloud = cloud
+        self.agent = AgentModel(providers: providers, chatRepository: chatRepository, settings: settings, toasts: toasts)
+        self.terminal = TerminalModel(settings: settings)
+        self.git = GitModel()
+        self.startupError = bootError
+        self.agent.cloud = cloud
+        self.terminal.cloud = cloud
+    }
+
+    // MARK: - Project lifecycle
+
+    func open(_ project: IDEProject) {
+        guard project.kind != .cloud else {
+            Task { await openCloud(project) }
+            return
+        }
+        let store = ProjectFileStore(project: project)
+        do {
+            try store.open()
+        } catch {
+            toasts.show(Log.describe(error), symbol: "lock.slash.fill")
+            return
+        }
+        let source = LocalDataSource(store: store)
+        let workspace = WorkspaceModel(
+            project: project,
+            dataSource: source,
+            toasts: toasts,
+            settings: settings
+        )
+        self.workspace?.close()
+        self.workspace = workspace
+        openProjectID = project.id
+        agent.attach(
+            workspace: workspace,
+            projectID: project.id,
+            git: git,
+            terminal: terminal
+        )
+        git.attach(store: store, workspace: workspace)
+        terminal.attachLocal(store: store, workspace: workspace)
+        try? projects.touch(project.id)
+        selectedTab = .editor
+        Task {
+            await workspace.refreshTree()
+            await agent.loadHistory()
+        }
+    }
+
+    func openCloud(_ project: IDEProject) async {
+        guard let ref = project.cloud else { return }
+        do {
+            try await cloud.connect(serverURL: ref.serverURL)
+            let source = try cloud.dataSource(for: ref)
+            let workspace = WorkspaceModel(
+                project: project,
+                dataSource: source,
+                toasts: toasts,
+                settings: settings
+            )
+            self.workspace?.close()
+            self.workspace = workspace
+            openProjectID = project.id
+            agent.attach(workspace: workspace, projectID: project.id, git: git, terminal: terminal)
+            git.attachRemote(client: cloud.client, projectID: ref.projectID)
+            terminal.attachRemote(cloud: cloud, workspace: workspace, projectID: ref.projectID)
+            try? projects.touch(project.id)
+            selectedTab = .editor
+            await workspace.refreshTree()
+            await agent.loadHistory()
+        } catch {
+            toasts.show(Log.describe(error), symbol: "cloud.slash.fill")
+        }
+    }
+
+    func closeWorkspace() {
+        workspace?.close()
+        workspace = nil
+        openProjectID = nil
+        agent.detach()
+        git.detach()
+        terminal.detach()
+    }
+
+    func forget(_ project: IDEProject) {
+        if openProjectID == project.id { closeWorkspace() }
+        projects.forget(project.id)
+        toasts.show("Removed \(project.name) from MobileIDE", symbol: "folder.badge.minus")
+    }
+
+    func openImportedFolder(_ url: URL, displayName: String) {
+        do {
+            let project = try projects.registerInternalFolder(url, name: displayName)
+            open(project)
+        } catch {
+            toasts.show(Log.describe(error), symbol: "exclamationmark.triangle.fill")
+        }
+    }
+
+    /// Unpacks a picked archive into app storage, registers it, and opens it.
+    func importArchive(_ url: URL) async throws -> IDEProject {
+        let extracted = try await Task.detached(priority: .userInitiated) {
+            try ZipService.extract(url)
+        }.value
+        let project = try projects.registerInternalFolder(extracted.folder, name: extracted.name)
+        open(project)
+        return project
+    }
+
+    func selectTab(_ tab: AppTab) {
+        selectedTab = tab
+        guard tab == .editor else { return }
+        if workspace == nil {
+            toasts.show("Open a project to start editing", symbol: "folder", tone: nil)
+        }
+    }
+
+    // MARK: - Build info
+
+    var versionText: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "1.0.0"
+        let build = info?["CFBundleVersion"] as? String ?? "1"
+        return "Version \(version) (\(build))"
+    }
+
+    var buildCommit: String {
+        let commit = Bundle.main.infoDictionary?["MobileIDEBuildCommit"] as? String ?? ""
+        return commit.isEmpty ? "local build" : String(commit.prefix(10))
+    }
+}
+
+extension Database {
+    /// In-memory database used when the on-disk store cannot be opened. Keeps
+    /// the app usable for the current session rather than crashing at launch.
+    static func inMemory() -> Database {
+        try! Database(path: ":memory:")
+    }
+}

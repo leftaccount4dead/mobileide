@@ -1,0 +1,50 @@
+# Xcode
+build/
+DerivedData/
+build-artifacts/
+*.xcuserstate
+*.xcuserdatad/
+xcuserdata/
+*.xcscmblueprint
+*.xccheckout
+*.moved-aside
+
+# Build products
+*.ipa
+*.dSYM
+*.dSYM.zip
+*.xcarchive
+*.xcresult
+*.app
+
+# Secrets & signing material — never commit these
+*.p12
+*.pfx
+*.mobileprovision
+*.provisionprofile
+*.cer
+*.certSigningRequest
+*.key
+*.pem
+*.keystore
+Secrets/
+secrets/
+.env
+.env.*
+!.env.example
+AuthKey_*.p8
+
+# Node
+node_modules/
+npm-debug.log*
+web/editor/dist/
+
+# Python
+__pycache__/
+*.pyc
+
+# macOS / editors
+.DS_Store
+.vscode/
+.idea/
+*.swp
