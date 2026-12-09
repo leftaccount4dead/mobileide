@@ -78,7 +78,9 @@ final class Database {
             extra_headers TEXT NOT NULL,
             created_at REAL NOT NULL,
             last_checked_at REAL,
-            last_status TEXT
+            last_status TEXT,
+            client_identity TEXT NOT NULL DEFAULT 'mobileIDE',
+            user_agent TEXT NOT NULL DEFAULT ''
         );
         """)
         try execute("""
@@ -112,6 +114,8 @@ final class Database {
         try? execute("ALTER TABLE providers ADD COLUMN cost_input REAL NOT NULL DEFAULT 0;")
         try? execute("ALTER TABLE providers ADD COLUMN cost_output REAL NOT NULL DEFAULT 0;")
         try? execute("ALTER TABLE projects ADD COLUMN internal_path TEXT;")
+        try? execute("ALTER TABLE providers ADD COLUMN client_identity TEXT NOT NULL DEFAULT 'mobileIDE';")
+        try? execute("ALTER TABLE providers ADD COLUMN user_agent TEXT NOT NULL DEFAULT '';")
         try execute("""
         CREATE TABLE IF NOT EXISTS settings (
             key TEXT PRIMARY KEY,
@@ -221,6 +225,34 @@ final class Database {
     private func lastErrorMessage() -> String {
         guard let handle else { return "Database is closed" }
         return String(cString: sqlite3_errmsg(handle))
+    }
+
+    /// Merges the WAL into the main database file so a file copy is complete.
+    func checkpoint() throws {
+        try execute("PRAGMA wal_checkpoint(TRUNCATE);")
+    }
+
+    /// Copies another SQLite file over this database using SQLite's own backup
+    /// API. Safe while the app is running: readers see a consistent snapshot.
+    func restore(from path: String) throws {
+        guard let handle else { throw DatabaseError.open("Database is closed") }
+        var source: OpaquePointer?
+        guard sqlite3_open_v2(path, &source, SQLITE_OPEN_READONLY, nil) == SQLITE_OK, let source else {
+            if let source { sqlite3_close(source) }
+            throw DatabaseError.open("Could not open the backup database.")
+        }
+        defer { sqlite3_close(source) }
+
+        guard let backup = sqlite3_backup_init(handle, "main", source, "main") else {
+            throw DatabaseError.step("Could not start the restore.")
+        }
+        let result = sqlite3_backup_step(backup, -1)
+        sqlite3_backup_finish(backup)
+        guard result == SQLITE_DONE else {
+            throw DatabaseError.step(lastErrorMessage())
+        }
+        // The snapshot may predate newer columns; migrate it in place.
+        try migrate()
     }
 }
 

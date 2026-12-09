@@ -181,8 +181,9 @@ final class ProviderRepository {
     func save(_ provider: AIProvider) throws {
         try db.run("""
         INSERT INTO providers (id, name, format, base_url, model, temperature, max_tokens, context_limit,
-                               extra_headers, cost_input, cost_output, created_at, last_checked_at, last_status)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                               extra_headers, cost_input, cost_output, created_at, last_checked_at, last_status,
+                               client_identity, user_agent)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
             name = excluded.name,
             format = excluded.format,
@@ -195,7 +196,9 @@ final class ProviderRepository {
             cost_input = excluded.cost_input,
             cost_output = excluded.cost_output,
             last_checked_at = excluded.last_checked_at,
-            last_status = excluded.last_status;
+            last_status = excluded.last_status,
+            client_identity = excluded.client_identity,
+            user_agent = excluded.user_agent;
         """, [
             .text(provider.id.uuidString),
             .text(provider.name),
@@ -211,6 +214,8 @@ final class ProviderRepository {
             .double(provider.createdAt.timeIntervalSince1970),
             provider.lastCheckedAt.map { .double($0.timeIntervalSince1970) } ?? .null,
             provider.lastStatus.map { .text($0) } ?? .null,
+            .text(provider.clientIdentity.rawValue),
+            .text(provider.userAgent),
         ])
     }
 
@@ -238,7 +243,9 @@ final class ProviderRepository {
             outputCostPerMillion: row.double("cost_output") ?? 0,
             createdAt: Date(timeIntervalSince1970: row.double("created_at") ?? 0),
             lastCheckedAt: row.double("last_checked_at").map { Date(timeIntervalSince1970: $0) },
-            lastStatus: row.string("last_status")
+            lastStatus: row.string("last_status"),
+            clientIdentity: row.string("client_identity").flatMap(ClientIdentity.init(rawValue:)) ?? .mobileIDE,
+            userAgent: row.string("user_agent") ?? ""
         )
     }
 }

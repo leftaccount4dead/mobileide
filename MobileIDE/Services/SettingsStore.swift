@@ -90,6 +90,18 @@ final class SettingsStore: ObservableObject {
         defaults.set(data, forKey: defaultsKey)
     }
 
+    /// Settings as JSON, for backups.
+    func exportData() -> Data? {
+        try? JSONEncoder().encode(settings)
+    }
+
+    /// Applies settings from a backup. Unknown or older shapes fall back safely.
+    func applyBackup(_ data: Data) {
+        guard let decoded = try? JSONDecoder().decode(AppSettings.self, from: data) else { return }
+        settings = decoded
+        saveNow()
+    }
+
     func reset() {
         settings = AppSettings()
     }

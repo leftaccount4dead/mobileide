@@ -124,13 +124,88 @@ final class ProjectNamingTests: XCTestCase {
         XCTAssertTrue(AppPaths.projectsRoot.path.hasPrefix(documents.path))
     }
 
-    func testContainerPathsArePortable() {
-        // Folders inside the container are stored relative to it, so they keep
+    func testContainerPathsArePortable() {        // Folders inside the container are stored relative to it, so they keep
         // working when iOS renames the container after an update.
         XCTAssertEqual(AppPaths.internalPath(for: AppPaths.projectsRoot), "Documents/Projects")
         XCTAssertEqual(AppPaths.url(forInternalPath: "Documents/Projects").standardizedFileURL.path,
                        AppPaths.projectsRoot.standardizedFileURL.path)
         XCTAssertNil(AppPaths.internalPath(for: URL(fileURLWithPath: "/tmp/elsewhere")))
         XCTAssertEqual(AppPaths.internalPath(for: AppPaths.home), "")
+    }
+}
+
+final class ClientIdentityTests: XCTestCase {
+    func testPresetsSendTheirUserAgent() {
+        var provider = AIProvider(name: "gateway", format: .openAI, baseURL: "https://example.com/v1", model: "gpt-4o-mini")
+        provider.clientIdentity = .opencode
+        XCTAssertEqual(provider.resolvedUserAgent, "opencode/0.15.0")
+
+        let headers = AIProviderClient.headers(for: provider, apiKey: "secret")
+        XCTAssertEqual(headers["User-Agent"], "opencode/0.15.0")
+        XCTAssertEqual(headers["Authorization"], "Bearer secret")
+    }
+
+    func testCustomUserAgentAndExtraHeadersWin() {
+        var provider = AIProvider(name: "gateway", format: .openAI, baseURL: "https://example.com/v1", model: "m")
+        provider.clientIdentity = .custom
+        provider.userAgent = "my-client/2.0"
+        provider.extraHeadersJSON = #"{"User-Agent": "override/1.0", "HTTP-Referer": "https://app.example"}"#
+        let headers = AIProviderClient.headers(for: provider, apiKey: "")
+        XCTAssertEqual(provider.resolvedUserAgent, "my-client/2.0")
+        XCTAssertEqual(headers["User-Agent"], "override/1.0")
+        XCTAssertEqual(headers["HTTP-Referer"], "https://app.example")
+        XCTAssertNil(headers["Authorization"], "no key means no Authorization header")
+    }
+}
+
+@MainActor
+final class BackupTests: XCTestCase {
+    private func temporaryDatabase() throws -> (Database, URL) {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("db-\(UUID().uuidString).sqlite")
+        return (try Database(path: url.path), url)
+    }
+
+    func testRestoreReplacesDatabaseContents() throws {
+        let (live, liveURL) = try temporaryDatabase()
+        defer { try? FileManager.default.removeItem(at: liveURL) }
+        let repository = ProjectRepository(db: live)
+        let first = IDEProject(name: "keep-me", kind: .local)
+        try repository.save(first)
+
+        try live.checkpoint()
+        let snapshot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("snapshot-\(UUID().uuidString).sqlite")
+        defer { try? FileManager.default.removeItem(at: snapshot) }
+        try FileManager.default.copyItem(at: liveURL, to: snapshot)
+
+        // Change the live database after the snapshot was taken.
+        try repository.save(IDEProject(name: "later", kind: .local))
+        XCTAssertEqual(try repository.all().count, 2)
+
+        try live.restore(from: snapshot.path)
+        let names = try repository.all().map(\.name)
+        XCTAssertEqual(names, ["keep-me"])
+    }
+
+    func testRestoreSurvivesOlderSchema() throws {
+        // Simulates a snapshot written by an older build, without newer columns.
+        let (live, liveURL) = try temporaryDatabase()
+        defer { try? FileManager.default.removeItem(at: liveURL) }
+        let old = FileManager.default.temporaryDirectory
+            .appendingPathComponent("old-\(UUID().uuidString).sqlite")
+        defer { try? FileManager.default.removeItem(at: old) }
+
+        let legacy = try Database(path: old.path)
+        try legacy.execute("CREATE TABLE projects (id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, bookmark BLOB, path_hint TEXT, cloud_json TEXT, created_at REAL NOT NULL, opened_at REAL NOT NULL, pinned INTEGER NOT NULL DEFAULT 0, color_index INTEGER NOT NULL DEFAULT 0);")
+        try legacy.run("INSERT INTO projects (id, name, kind, created_at, opened_at) VALUES (?, ?, ?, ?, ?);", [
+            .text(UUID().uuidString), .text("old-project"), .text("local"), .double(0), .double(0),
+        ])
+        try legacy.checkpoint()
+
+        try live.restore(from: old.path)
+        let projects = try ProjectRepository(db: live).all()
+        XCTAssertEqual(projects.map(\.name), ["old-project"])
+        XCTAssertNil(projects.first?.internalPath)
     }
 }

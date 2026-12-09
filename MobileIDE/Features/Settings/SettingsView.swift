@@ -10,6 +10,8 @@ struct SettingsView: View {
     @State private var showingAddProvider = false
     @State private var showingCloud = false
     @State private var showingReset = false
+    @State private var showingRestoreOptions = false
+    @State private var restoreChoices: [BackupService.Snapshot] = []
 
     var body: some View {
         ScrollView {
@@ -20,6 +22,7 @@ struct SettingsView: View {
                 editorSection
                 agentSection
                 cloudSection
+                dataSection
                 aboutSection
             }
             .padding(.horizontal, Space.md)
@@ -50,6 +53,35 @@ struct SettingsView: View {
                 app.toasts.show("Settings reset", symbol: "arrow.counterclockwise")
             }
             Button("Cancel", role: .cancel) {}
+        }
+        .confirmationDialog("Restore a backup", isPresented: $showingRestoreOptions, titleVisibility: .visible) {
+            ForEach(restoreChoices) { snapshot in
+                Button("\(Format.relative(snapshot.date)) · \(BackupService.sizeText(snapshot.size))") {
+                    app.restore(snapshot)
+                }
+            }
+            Button("Choose a file…") {
+                DocumentPicker.pickArchive { url in
+                    guard let url else { return }
+                    app.restoreFromFiles(url)
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This replaces the current projects, providers and chats with the snapshot. Your project folders themselves are never modified.")
+        }
+        .onChange(of: app.showingRestorePicker) { wantsToRestore in
+            guard wantsToRestore else { return }
+            app.showingRestorePicker = false
+            restoreChoices = BackupService.snapshots()
+            if restoreChoices.isEmpty {
+                DocumentPicker.pickArchive { url in
+                    guard let url else { return }
+                    app.restoreFromFiles(url)
+                }
+            } else {
+                showingRestoreOptions = true
+            }
         }
     }
 
@@ -294,10 +326,61 @@ struct SettingsView: View {
         }
     }
 
+    // MARK: - Data
+
+    private var dataSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionHeader(
+                title: "Data & backups",
+                subtitle: "Projects, providers and chats live on this iPhone. Snapshots are written to Files → On My iPhone → MobileIDE → Backups."
+            )
+            Panel {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Last snapshot")
+                                .font(.system(size: 13.5, weight: .medium))
+                                .foregroundStyle(palette.textPrimary)
+                            if let backup = app.lastBackup {
+                                Text("\(Format.relative(backup.date)) · \(BackupService.sizeText(backup.size))")
+                                    .font(.system(size: 11.5))
+                                    .foregroundStyle(palette.textTertiary)
+                            } else {
+                                Text("None yet")
+                                    .font(.system(size: 11.5))
+                                    .foregroundStyle(palette.textTertiary)
+                            }
+                        }
+                        Spacer()
+                        if app.backupInProgress {
+                            ProgressView().controlSize(.small)
+                        }
+                    }
+                    HStack(spacing: 8) {
+                        Button("Back up now") { app.backupNow() }
+                            .buttonStyle(IDEButtonStyle(kind: .secondary))
+                            .disabled(app.backupInProgress)
+                        Button("Restore…") { app.showingRestorePicker = true }
+                            .buttonStyle(IDEButtonStyle(kind: .secondary))
+                            .disabled(app.backupInProgress)
+                    }
+                    Text("Automatic snapshots are taken when the app launches and goes to the background, and the five newest are kept. Backups survive app updates. To keep them across uninstalling, copy MobileIDE-Backup.zip from Files to iCloud Drive.")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(palette.textTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let message = app.backupMessage {
+                        Text(message)
+                            .font(.system(size: 12))
+                            .foregroundStyle(palette.mint)
+                    }
+                }
+            }
+        }
+    }
+
     // MARK: - About
 
-    private var aboutSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
+    private var aboutSection: some View {        VStack(alignment: .leading, spacing: 10) {
             SectionHeader(title: "About")
             Panel {
                 VStack(alignment: .leading, spacing: 10) {

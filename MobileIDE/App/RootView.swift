@@ -6,6 +6,7 @@ struct RootView: View {
     @EnvironmentObject private var settings: SettingsStore
     @EnvironmentObject private var projects: ProjectStore
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.scenePhase) private var scenePhase
     @State private var animateTab = false
 
     private var palette: Palette {
@@ -55,6 +56,10 @@ struct RootView: View {
         }
         .environment(\.palette, palette)
         .preferredColorScheme(settings.preferredScheme)
+        .onChange(of: scenePhase) { phase in
+            // Snapshot on the way out, when there is no UI cost.
+            if phase == .background { app.createAutomaticBackup() }
+        }
         .toastOverlay()
         .sheet(isPresented: $app.showingNewProject) {
             NewProjectSheet()
@@ -62,6 +67,25 @@ struct RootView: View {
                 .environmentObject(toasts)
                 .environment(\.palette, palette)
                 .preferredColorScheme(settings.preferredScheme)
+        }
+        .alert(
+            "Restore your saved data?",
+            isPresented: Binding(
+                get: { app.pendingRestore != nil },
+                set: { if !$0 { app.pendingRestore = nil } }
+            ),
+            presenting: app.pendingRestore
+        ) { snapshot in
+            Button("Restore") {
+                app.pendingRestore = nil
+                app.restore(snapshot)
+            }
+            Button("Start fresh", role: .cancel) {
+                UserDefaults.standard.set(snapshot.url.lastPathComponent, forKey: AppModel.dismissedRestoreKey)
+                app.pendingRestore = nil
+            }
+        } message: { snapshot in
+            Text("MobileIDE found a backup from \(Format.relative(snapshot.date)). Restoring brings back your projects, providers and chats. Your files on disk are not changed.")
         }
         .alert(
             "Folder access expired",

@@ -52,7 +52,6 @@ enum AIProviderClient {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 180
         configuration.timeoutIntervalForResource = 600
-        configuration.httpAdditionalHeaders = ["User-Agent": "MobileIDE/1.0 (iOS)"]
         configuration.urlCache = nil
         return URLSession(configuration: configuration)
     }()
@@ -75,6 +74,7 @@ enum AIProviderClient {
         var headers: [String: String] = [
             "Content-Type": "application/json",
             "Accept": "application/json",
+            "User-Agent": provider.resolvedUserAgent,
         ]
         switch provider.format {
         case .openAI:
@@ -83,6 +83,7 @@ enum AIProviderClient {
             if !apiKey.isEmpty { headers["x-api-key"] = apiKey }
             headers["anthropic-version"] = "2023-06-01"
         }
+        // Extra headers can still override anything, including User-Agent.
         for (key, value) in provider.extraHeaders() {
             headers[key] = value
         }

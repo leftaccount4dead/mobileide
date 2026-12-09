@@ -257,8 +257,52 @@ enum ProviderFormat: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-struct AIProvider: Identifiable, Codable, Equatable {
-    var id: UUID
+/// Which HTTP client MobileIDE pretends to be when talking to a provider.
+///
+/// Most providers ignore the User-Agent, but some gateways only accept traffic
+/// from recognised coding clients and answer everything else with a "client not
+/// supported" notice. Picking the identity the gateway expects fixes that.
+enum ClientIdentity: String, Codable, CaseIterable, Identifiable {
+    case mobileIDE
+    case opencode
+    case codex
+    case claudeCode
+    case custom
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .mobileIDE: return "MobileIDE (default)"
+        case .opencode: return "OpenCode"
+        case .codex: return "Codex CLI"
+        case .claudeCode: return "Claude Code"
+        case .custom: return "Custom User-Agent"
+        }
+    }
+
+    var userAgent: String {
+        switch self {
+        case .mobileIDE: return "MobileIDE/1.0 (iOS)"
+        case .opencode: return "opencode/0.15.0"
+        case .codex: return "codex_cli_rs/0.50.0"
+        case .claudeCode: return "claude-cli/1.0.0 (external, cli)"
+        case .custom: return "MobileIDE/1.0 (iOS)"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .mobileIDE: return "Identify honestly as MobileIDE. Works with providers that accept any client."
+        case .opencode: return "Sends the OpenCode CLI User-Agent."
+        case .codex: return "Sends the Codex CLI User-Agent."
+        case .claudeCode: return "Sends the Claude Code CLI User-Agent."
+        case .custom: return "Send exactly the User-Agent you type below."
+        }
+    }
+}
+
+struct AIProvider: Identifiable, Codable, Equatable {    var id: UUID
     var name: String
     var format: ProviderFormat
     var baseURL: String
@@ -273,6 +317,11 @@ struct AIProvider: Identifiable, Codable, Equatable {
     var createdAt: Date
     var lastCheckedAt: Date?
     var lastStatus: String?
+    /// Some gateways only accept requests from known coding clients and reject
+    /// everything else by looking at the User-Agent.
+    var clientIdentity: ClientIdentity
+    /// Overrides the preset User-Agent when `clientIdentity` is `.custom`.
+    var userAgent: String
 
     init(
         id: UUID = UUID(),
@@ -288,7 +337,9 @@ struct AIProvider: Identifiable, Codable, Equatable {
         outputCostPerMillion: Double = 0,
         createdAt: Date = Date(),
         lastCheckedAt: Date? = nil,
-        lastStatus: String? = nil
+        lastStatus: String? = nil,
+        clientIdentity: ClientIdentity = .mobileIDE,
+        userAgent: String = ""
     ) {
         self.id = id
         self.name = name
@@ -304,6 +355,15 @@ struct AIProvider: Identifiable, Codable, Equatable {
         self.createdAt = createdAt
         self.lastCheckedAt = lastCheckedAt
         self.lastStatus = lastStatus
+        self.clientIdentity = clientIdentity
+        self.userAgent = userAgent
+    }
+
+    /// The User-Agent this provider sends. Custom text wins, then the preset.
+    var resolvedUserAgent: String {
+        let custom = userAgent.trimmed
+        if !custom.isEmpty { return custom }
+        return clientIdentity.userAgent
     }
 
     /// Validates the header JSON and returns parsed pairs.

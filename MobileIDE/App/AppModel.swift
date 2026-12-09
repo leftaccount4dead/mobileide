@@ -91,6 +91,102 @@ final class AppModel: ObservableObject {
         self.agent.cloud = cloud
         self.terminal.cloud = cloud
         self.projects.seedOnMyiPhoneProjectIfNeeded()
+        self.lastBackup = BackupService.latest()
+        if projects.projects.isEmpty,
+           let backup = lastBackup,
+           UserDefaults.standard.string(forKey: Self.dismissedRestoreKey) != backup.url.lastPathComponent {
+            // A database with nothing in it but a snapshot on disk usually means
+            // an update or reinstall reset our data. Offer the snapshot back.
+            pendingRestore = backup
+        }
+        createAutomaticBackup()
+    }
+
+    static let dismissedRestoreKey = "MobileIDE.dismissedRestoreBackup"
+
+    // MARK: - Backups
+
+    @Published var lastBackup: BackupService.Snapshot?
+    @Published var backupInProgress = false
+    @Published var backupMessage: String?
+    /// Set when a restore is waiting for the user to confirm.
+    @Published var pendingRestore: BackupService.Snapshot?
+    @Published var showingRestorePicker = false
+
+    /// Writes a snapshot. Called at launch and whenever the app backgrounds, so
+    /// recent work survives a reinstall of the same app.
+    func createAutomaticBackup() {
+        guard !backupInProgress else { return }
+        // Do not overwrite a healthy history with an empty database; the user is
+        // probably about to be offered a restore instead.
+        if projects.projects.isEmpty, lastBackup != nil { return }
+        backupInProgress = true
+        let data = settings.exportData()
+        Task {
+            let snapshot = try? BackupService.snapshot(database: database, settings: data)
+            backupInProgress = false
+            if let snapshot { lastBackup = snapshot }
+        }
+    }
+
+    func backupNow() {
+        backupInProgress = true
+        let data = settings.exportData()
+        Task {
+            do {
+                lastBackup = try BackupService.snapshot(database: database, settings: data)
+                backupInProgress = false
+                backupMessage = "Saved to Files → On My iPhone → MobileIDE → Backups."
+            } catch {
+                backupInProgress = false
+                backupMessage = Log.describe(error)
+            }
+        }
+    }
+
+    /// Restores a snapshot in place and reloads everything that reads from the DB.
+    func restore(_ snapshot: BackupService.Snapshot) {
+        backupInProgress = true
+        Task {
+            do {
+                let settingsData = try BackupService.restore(snapshot.url, into: database)
+                if let settingsData { settings.applyBackup(settingsData) }
+                reloadAfterRestore()
+                backupInProgress = false
+                backupMessage = "Restored the backup from \(Format.relative(snapshot.date))."
+            } catch {
+                backupInProgress = false
+                backupMessage = Log.describe(error)
+            }
+        }
+    }
+
+    /// Restores a backup the user picked from Files (for a fresh install).
+    func restoreFromFiles(_ url: URL) {
+        backupInProgress = true
+        Task {
+            do {
+                let settingsData = try BackupService.restore(url, into: database)
+                if let settingsData { settings.applyBackup(settingsData) }
+                reloadAfterRestore()
+                backupInProgress = false
+                toasts.show("Backup restored. Your projects are back.", symbol: "arrow.counterclockwise.circle.fill")
+            } catch {
+                backupInProgress = false
+                toasts.show(Log.describe(error), symbol: "exclamationmark.triangle.fill")
+            }
+        }
+    }
+
+    /// Pulls fresh rows into the stores after the database was replaced.
+    private func reloadAfterRestore() {
+        closeWorkspace()
+        projects.load()
+        providers.load()
+        projects.seedOnMyiPhoneProjectIfNeeded()
+        if let project = projects.projects.first(where: { $0.pinned }) ?? projects.projects.first {
+            open(project)
+        }
     }
 
     // MARK: - Picking folders

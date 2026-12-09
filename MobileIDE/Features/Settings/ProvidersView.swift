@@ -299,6 +299,33 @@ struct ProviderEditView: View {
                 }
 
                 Section {
+                    Picker("Client identity", selection: $draft.clientIdentity) {
+                        ForEach(ClientIdentity.allCases) { identity in
+                            Text(identity.label).tag(identity)
+                        }
+                    }
+                    if draft.clientIdentity == .custom {
+                        LabeledField(title: "User-Agent", hint: "Sent verbatim with every request.") {
+                            TextField("opencode/0.15.0", text: $draft.userAgent)
+                                .font(Typography.mono(12))
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                        }
+                    } else {
+                        Text(draft.clientIdentity.detail)
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(palette.textTertiary)
+                        Text("Sending: \(draft.resolvedUserAgent)")
+                            .font(Typography.mono(10.5))
+                            .foregroundStyle(palette.textTertiary)
+                    }
+                } header: {
+                    Text("Client identity")
+                } footer: {
+                    Text("Some gateways only accept requests from specific coding clients and reply that your client is unsupported. Choose the identity that gateway expects, or set a custom User-Agent. Use only with providers that permit your client.")
+                }
+
+                Section {
                     LabeledField(title: "Extra headers (JSON)", hint: "Optional. Sent with every request, e.g. HTTP-Referer for gateways.") {
                         TextEditor(text: $draft.extraHeadersJSON)
                             .font(Typography.mono(12))
