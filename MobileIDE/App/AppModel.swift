@@ -48,6 +48,8 @@ final class AppModel: ObservableObject {
     @Published var startupError: String?
     @Published var showingNewProject = false
     @Published var showingImporter = false
+    /// Set when a project's folder grant is broken; the UI offers to re-pick it.
+    @Published var reconnectProject: IDEProject?
 
     private let database: Database
     private let projectRepository: ProjectRepository
@@ -127,6 +129,20 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Re-picks the folder for a project whose grant went stale, then opens it.
+    func reconnect(_ project: IDEProject) {
+        DocumentPicker.pickFolder { [weak self] url in
+            guard let self, let url else { return }
+            do {
+                try self.projects.relink(project.id, to: url)
+                guard let updated = self.projects.project(id: project.id) else { return }
+                self.open(updated)
+            } catch {
+                self.toasts.show(Log.describe(error), symbol: "exclamationmark.triangle.fill")
+            }
+        }
+    }
+
     // MARK: - Project lifecycle
 
     func open(_ project: IDEProject) {
@@ -138,10 +154,9 @@ final class AppModel: ObservableObject {
         do {
             try store.open()
         } catch {
-            toasts.show(
-                "Can’t reach “\(project.name)”. Tap Open folder and pick it again to restore access.",
-                symbol: "lock.slash.fill"
-            )
+            Log.files.error("Open failed for \(project.name, privacy: .public): \(Log.describe(error), privacy: .public)")
+            toasts.show("Can’t reach “\(project.name)”", symbol: "lock.slash.fill")
+            reconnectProject = project
             return
         }
         let source = LocalDataSource(store: store)

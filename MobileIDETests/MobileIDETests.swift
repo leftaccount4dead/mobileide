@@ -123,4 +123,14 @@ final class ProjectNamingTests: XCTestCase {
         // Files app visibility relies on this being the Documents directory.
         XCTAssertTrue(AppPaths.projectsRoot.path.hasPrefix(documents.path))
     }
+
+    func testContainerPathsArePortable() {
+        // Folders inside the container are stored relative to it, so they keep
+        // working when iOS renames the container after an update.
+        XCTAssertEqual(AppPaths.internalPath(for: AppPaths.projectsRoot), "Documents/Projects")
+        XCTAssertEqual(AppPaths.url(forInternalPath: "Documents/Projects").standardizedFileURL.path,
+                       AppPaths.projectsRoot.standardizedFileURL.path)
+        XCTAssertNil(AppPaths.internalPath(for: URL(fileURLWithPath: "/tmp/elsewhere")))
+        XCTAssertEqual(AppPaths.internalPath(for: AppPaths.home), "")
+    }
 }

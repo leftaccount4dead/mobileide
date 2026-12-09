@@ -63,6 +63,22 @@ struct RootView: View {
                 .environment(\.palette, palette)
                 .preferredColorScheme(settings.preferredScheme)
         }
+        .alert(
+            "Folder access expired",
+            isPresented: Binding(
+                get: { app.reconnectProject != nil },
+                set: { if !$0 { app.reconnectProject = nil } }
+            ),
+            presenting: app.reconnectProject
+        ) { project in
+            Button("Choose folder") {
+                app.reconnectProject = nil
+                app.reconnect(project)
+            }
+            Button("Not now", role: .cancel) { app.reconnectProject = nil }
+        } message: { project in
+            Text("“\(project.name)” can’t be opened because iOS revoked access, usually after the app was reinstalled or the folder moved. Pick the folder again to reconnect it. Your files are not touched.")
+        }
         .sheet(isPresented: $app.showingImporter) {
             ImportSheet()
                 .environmentObject(app)

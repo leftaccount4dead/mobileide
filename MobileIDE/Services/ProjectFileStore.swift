@@ -68,33 +68,74 @@ final class ProjectFileStore {
     @discardableResult
     func open() throws -> URL {
         guard rootURL == nil else { return rootURL! }
+
+        // Folders inside the app container never need a bookmark. Their
+        // absolute path changes on update/reinstall, so resolve by relative path.
+        if let internalPath = project.internalPath {
+            let url = AppPaths.url(forInternalPath: internalPath)
+            // Recreate our own folders if the container was reset.
+            if !FileManager.default.fileExists(atPath: url.path) {
+                try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+            }
+            guard FileManager.default.fileExists(atPath: url.path) else {
+                throw FileServiceError.underlying("The folder “\(project.name)” is missing from the app container.")
+            }
+            rootURL = url.standardizedFileURL
+            return rootURL!
+        }
+
         guard let bookmark = project.bookmark else {
             throw FileServiceError.accessDenied
         }
+
+        // Resolve the bookmark, then fall back to the last known path. Some
+        // consoles invalidate bookmarks after app updates or re-signing while
+        // the folder itself is still usable at the recorded path.
         var stale = false
-        let url: URL
-        do {
-            url = try URL(
+        var resolved: URL?
+        for options in [URL.BookmarkResolutionOptions.withoutUI, []] {
+            if let url = try? URL(
                 resolvingBookmarkData: bookmark,
-                options: [],
+                options: options,
                 relativeTo: nil,
                 bookmarkDataIsStale: &stale
-            )
-        } catch {
-            throw FileServiceError.accessDenied
+            ) {
+                resolved = url
+                break
+            }
         }
-        if stale {
-            Log.files.warning("Bookmark was stale for project \(self.project.id.uuidString, privacy: .public)")
+
+        if let candidate = resolved {
+            // The scope must be active before touching the folder.
+            let accessed = candidate.startAccessingSecurityScopedResource()
+            if Self.isDirectory(candidate) {
+                isAccessing = accessed
+                rootURL = candidate.standardizedFileURL
+                return rootURL!
+            }
+            if accessed { candidate.stopAccessingSecurityScopedResource() }
         }
-        isAccessing = url.startAccessingSecurityScopedResource()
-        guard FileManager.default.fileExists(atPath: url.path) else {
-            if isAccessing { url.stopAccessingSecurityScopedResource() }
-            isAccessing = false
-            throw FileServiceError.accessDenied
+
+        if let hint = project.pathHint, hint.hasPrefix("/") {
+            let fallback = URL(fileURLWithPath: hint, isDirectory: true)
+            let accessed = fallback.startAccessingSecurityScopedResource()
+            if Self.isDirectory(fallback) {
+                isAccessing = accessed
+                rootURL = fallback.standardizedFileURL
+                Log.files.warning("Recovered project \(self.project.id.uuidString, privacy: .public) by path")
+                return rootURL!
+            }
+            if accessed { fallback.stopAccessingSecurityScopedResource() }
         }
-        rootURL = url.standardizedFileURL
-        Log.files.info("Opened project root \(url.lastPathComponent, privacy: .public)")
-        return rootURL!
+
+        Log.files.error("Could not open project \(self.project.id.uuidString, privacy: .public)")
+        throw FileServiceError.accessDenied
+    }
+
+    private static func isDirectory(_ url: URL) -> Bool {
+        var isDir: ObjCBool = false
+        let exists = FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir)
+        return exists && isDir.boolValue
     }
 
     func close() {
@@ -104,7 +145,9 @@ final class ProjectFileStore {
     }
 
     /// Re-creates the bookmark from the current URL (used after a folder move).
+    /// Internal folders do not use bookmarks.
     func refreshedBookmark() throws -> Data {
+        if project.internalPath != nil { throw FileServiceError.accessDenied }
         let url = try open()
         return try url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
     }

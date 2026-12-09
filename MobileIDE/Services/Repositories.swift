@@ -33,6 +33,26 @@ enum AppPaths {
             .appendingPathComponent("MobileIDE", isDirectory: true)
     }
 
+    /// The app container root. Paths inside it move when the app is updated or
+    /// re-signed, so projects store them relative to this URL.
+    static var home: URL {
+        URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
+    }
+
+    /// Converts a URL inside the container into a portable relative path.
+    /// Returns nil for URLs outside the container.
+    static func internalPath(for url: URL) -> String? {
+        let root = home.standardizedFileURL.path
+        let target = url.standardizedFileURL.path
+        guard target == root || target.hasPrefix(root + "/") else { return nil }
+        guard target != root else { return "" }
+        return String(target.dropFirst(root.count + 1))
+    }
+
+    static func url(forInternalPath path: String) -> URL {
+        path.isEmpty ? home : home.appendingPathComponent(path)
+    }
+
     static func prepare() throws {
         for directory in [applicationSupport, workspace, cache, projectsRoot] {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -86,8 +106,8 @@ final class ProjectRepository {
             cloudJSON = nil
         }
         try db.run("""
-        INSERT INTO projects (id, name, kind, bookmark, path_hint, cloud_json, created_at, opened_at, pinned, color_index)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO projects (id, name, kind, bookmark, path_hint, cloud_json, created_at, opened_at, pinned, color_index, internal_path)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
             name = excluded.name,
             kind = excluded.kind,
@@ -96,7 +116,8 @@ final class ProjectRepository {
             cloud_json = excluded.cloud_json,
             opened_at = excluded.opened_at,
             pinned = excluded.pinned,
-            color_index = excluded.color_index;
+            color_index = excluded.color_index,
+            internal_path = excluded.internal_path;
         """, [
             .text(project.id.uuidString),
             .text(project.name),
@@ -108,6 +129,7 @@ final class ProjectRepository {
             .double(project.openedAt.timeIntervalSince1970),
             .int(project.pinned ? 1 : 0),
             .int(project.colorIndex),
+            project.internalPath.map { .text($0) } ?? .null,
         ])
     }
 
@@ -136,7 +158,8 @@ final class ProjectRepository {
             createdAt: Date(timeIntervalSince1970: row.double("created_at") ?? 0),
             openedAt: Date(timeIntervalSince1970: row.double("opened_at") ?? 0),
             pinned: (row.int("pinned") ?? 0) == 1,
-            colorIndex: row.int("color_index") ?? 0
+            colorIndex: row.int("color_index") ?? 0,
+            internalPath: row.string("internal_path")
         )
     }
 }

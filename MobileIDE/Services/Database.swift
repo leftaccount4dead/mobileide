@@ -61,7 +61,8 @@ final class Database {
             created_at REAL NOT NULL,
             opened_at REAL NOT NULL,
             pinned INTEGER NOT NULL DEFAULT 0,
-            color_index INTEGER NOT NULL DEFAULT 0
+            color_index INTEGER NOT NULL DEFAULT 0,
+            internal_path TEXT
         );
         """)
         try execute("""
@@ -110,6 +111,7 @@ final class Database {
         // Additive migrations for databases created by earlier builds.
         try? execute("ALTER TABLE providers ADD COLUMN cost_input REAL NOT NULL DEFAULT 0;")
         try? execute("ALTER TABLE providers ADD COLUMN cost_output REAL NOT NULL DEFAULT 0;")
+        try? execute("ALTER TABLE projects ADD COLUMN internal_path TEXT;")
         try execute("""
         CREATE TABLE IF NOT EXISTS settings (
             key TEXT PRIMARY KEY,

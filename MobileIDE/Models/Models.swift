@@ -25,6 +25,11 @@ enum ProjectKind: String, Codable, CaseIterable, Identifiable {
 
 /// A project the user has opened. Local projects keep a security-scoped bookmark
 /// so access survives relaunches; cloud projects store the workspace descriptor.
+///
+/// Folders that live inside the app's own container (the visible `Projects`
+/// folder, extracted archives) use `internalPath` instead of a bookmark. The
+/// container directory is renamed on reinstall/update, so an absolute bookmark
+/// would break; a path relative to the container survives.
 struct IDEProject: Identifiable, Codable, Equatable {
     var id: UUID
     var name: String
@@ -36,6 +41,8 @@ struct IDEProject: Identifiable, Codable, Equatable {
     var openedAt: Date
     var pinned: Bool
     var colorIndex: Int
+    /// Path relative to the app container, e.g. `Documents/Projects`.
+    var internalPath: String?
 
     init(
         id: UUID = UUID(),
@@ -47,7 +54,8 @@ struct IDEProject: Identifiable, Codable, Equatable {
         createdAt: Date = Date(),
         openedAt: Date = Date(),
         pinned: Bool = false,
-        colorIndex: Int = 0
+        colorIndex: Int = 0,
+        internalPath: String? = nil
     ) {
         self.id = id
         self.name = name
@@ -59,11 +67,19 @@ struct IDEProject: Identifiable, Codable, Equatable {
         self.openedAt = openedAt
         self.pinned = pinned
         self.colorIndex = colorIndex
+        self.internalPath = internalPath
     }
 
     var subtitle: String {
         switch kind {
         case .local:
+            if let internalPath {
+                if internalPath.hasPrefix("Documents/") {
+                    let tail = String(internalPath.dropFirst("Documents/".count))
+                    return tail.isEmpty ? "On My iPhone" : "On My iPhone · \(tail)"
+                }
+                return "App storage · \(internalPath.split(separator: "/").last ?? "")"
+            }
             return pathHint ?? "Local folder"
         case .cloud:
             return cloud?.displayName ?? "Cloud workspace"
