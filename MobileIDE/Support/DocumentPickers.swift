@@ -1,4 +1,6 @@
 import SwiftUI
+import UIKit
+import UniformTypeIdentifiers
 
 /// Wraps `UIDocumentPickerViewController` for folder selection.
 struct FolderPicker: UIViewControllerRepresentable {

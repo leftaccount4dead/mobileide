@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import WebKit
 
 /// Hosts the bundled CodeMirror editor and translates between Swift and JS.
